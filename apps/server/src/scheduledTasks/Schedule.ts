@@ -34,12 +34,16 @@ export function nextScheduledRunAt(
   if (schedule.type === "cron") {
     // Callers pass the server's zone, as for fixed-time schedules. An every-hour cron keeps
     // running through the hour repeated when clocks go back; a set hour runs once.
-    const hours = schedule.expression.trim().split(/\s+/)[1];
     try {
-      const cron = Cron.parseUnsafe(schedule.expression, undefined, {
-        onDstOverlap: hours === "*" ? "both" : "earlier",
-      });
-      return DateTime.makeUnsafe(Cron.next(cron, from));
+      const parsed = Cron.parseUnsafe(schedule.expression);
+      const everyHour = parsed.hours.size === 0 || parsed.hours.size === 24;
+      const cron = everyHour
+        ? Cron.parseUnsafe(schedule.expression, undefined, { onDstOverlap: "both" })
+        : parsed;
+      const next = Cron.next(cron, from);
+      return DateTime.isZoned(from)
+        ? DateTime.makeZonedUnsafe(next, { timeZone: from.zone })
+        : DateTime.makeUnsafe(next);
     } catch {
       // An expression that never matches, such as February 31.
       return null;
@@ -63,7 +67,7 @@ export function nextScheduledRunAt(
   return null;
 }
 
-function cronKey(expression: string): string {
+export function cronKey(expression: string): string {
   return expression.trim().split(/\s+/).join(" ");
 }
 

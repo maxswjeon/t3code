@@ -63,6 +63,7 @@ import * as Scheduler from "../scheduling/Scheduler.ts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import { latestRootProviderFailure } from "@t3tools/shared/orchestrationV2ThreadError";
 import {
+  cronKey,
   currentFixedTimeSlot,
   isMissedFixedTimeRun,
   isSameSchedule,
@@ -1737,7 +1738,7 @@ export const layer = Layer.effect(
           : input.schedule.type === "once"
             ? { type: "once", runAt: iso(DateTime.makeUnsafe(input.schedule.runAt)) }
             : input.schedule.type === "cron"
-              ? { type: "cron", expression: input.schedule.expression.split(/\s+/).join(" ") }
+              ? { type: "cron", expression: cronKey(input.schedule.expression) }
               : input.schedule;
       const webhook =
         input.schedule.type === "webhook"

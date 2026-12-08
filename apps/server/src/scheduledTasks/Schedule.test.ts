@@ -73,6 +73,11 @@ describe("scheduled task schedule calculation", () => {
       from: "2026-11-01T05:45:00.000Z",
       expected: "2026-11-01T06:00:00.000Z",
     },
+    {
+      expression: "*/15 0-23 * * *",
+      from: "2026-11-01T05:45:00.000Z",
+      expected: "2026-11-01T06:00:00.000Z",
+    },
     // 02:30 does not exist when clocks go forward; it runs once, an hour later at 03:30.
     {
       expression: "30 2 * * *",
@@ -93,9 +98,9 @@ describe("scheduled task schedule calculation", () => {
     expect(isMissedFixedTimeRun(schedule, dueAt, inNewYork("2026-12-08T03:30:00.000Z"))).toBe(true);
     const slot = currentFixedTimeSlot(schedule, inNewYork("2026-12-08T04:05:00.000Z"));
     expect(slot ? DateTime.formatIso(slot) : null).toBe("2026-12-08T04:00:00.000Z");
-    // With several slots in the grace window, the one due is the latest.
+    // With several slots in the grace window, the one due is the latest, on the server's clock.
     const frequent = currentFixedTimeSlot(
-      { type: "cron", expression: "*/5 * * * *" },
+      { type: "cron", expression: "*/5 23 * * *" },
       inNewYork("2026-12-08T04:08:00.000Z"),
     );
     expect(frequent ? DateTime.formatIso(frequent) : null).toBe("2026-12-08T04:05:00.000Z");
