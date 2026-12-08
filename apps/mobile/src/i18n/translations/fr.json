@@ -2657,6 +2657,14 @@
     ["max"],
     ", ou laissez vide."
   ],
+  "31bcf03b79fef6ff": "Cron n’est pas disponible ici",
+  "21b0d4551c0ae0f1": [
+    "Cet environnement exécute une ancienne version de ",
+    ["product"],
+    ". Mettez-le à jour pour planifier avec cron, ou choisissez une autre planification."
+  ],
+  "5f7ca59ac6359398": "Expression cron non valide",
+  "f4c35dad9dbfda47": "Saisissez cinq champs : minute, heure, jour du mois, mois et jour de la semaine.",
   "5e234c337a1af33b": "Une fois n’est pas disponible ici",
   "68c10cbbb0399ed2": [
     "Cet environnement exécute une ancienne version de ",
@@ -2674,6 +2682,7 @@
   "39ca41c35271387c": "À une heure",
   "c762ca23f1fbabe1": "Une fois",
   "6fc1033f8bf7f4ed": "Intervalle",
+  "68ecbf2aab3c0c28": "Cron",
   "34eb59d0956c8bd9": "Sur webhook",
   "2103f4975328c00d": "Chaque exécution démarre un nouveau fil.",
   "afe23b12c7029da3": "Les exécutions poursuivent une même conversation. La première exécution démarre le fil. Supprimer le fil supprime aussi cette tâche.",
@@ -2703,6 +2712,7 @@
   "686852c3d9caee81": "L’heure suit le fuseau horaire de l’environnement, qui peut différer de celui de votre téléphone.",
   "f2fa64d0e10aef83": "Heure",
   "65acb2ad23d2a8eb": "Date",
+  "c4de42d2fcdce413": "Cron (minute heure jour mois jour de la semaine)",
   "c5e83111413c49b7": "Minutes entre les exécutions",
   "8c5341faff9a2780": "Les intervalles doivent être d’au moins 1 minute. Modifiez cet intervalle avant d’enregistrer.",
   "af67486ef9577b7b": "Cette tâche s’exécutait auparavant plus d’une fois par minute. L’enregistrement nécessite un intervalle d’au moins 1 minute.",
@@ -3307,6 +3317,8 @@
   "d1a4bc08377537c4": "En semaine",
   "3ee11581d8862b41": "Choisir les jours",
   "4ca0309557e3e88e": ["Une fois, le ", ["date"], " à ", ["time"]],
+  "ad885e061b84a9aa": ["Cron ", ["expression"]],
+  "12fb576e83e7cddd": ["Cron ", ["expression"], " ", ["zone"]],
   "d233ff3336e524e0": [["days"], " à ", ["time"]],
   "40a6e4f62efd2581": [["days"], " à ", ["time"], " ", ["zone"]],
   "652b56316179c8ac": "Toutes les semaines",

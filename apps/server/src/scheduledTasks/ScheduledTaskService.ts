@@ -378,15 +378,23 @@ function nextRunAfterRun(
   );
 }
 
-/** An enabled one-time task with a past time would never run, so saving it is an error. */
-function requireFutureOnce(
+/**
+ * An enabled one-time task with a past time, or a cron that matches no date, would never
+ * run, so saving it is an error.
+ */
+function requireRunnableSchedule(
   task: Pick<ScheduledTask, "enabled" | "schedule">,
   now: DateTime.DateTime,
   taskId: ScheduledTaskId,
 ) {
-  return task.enabled && task.schedule.type === "once" && nextRunAt(task, now) === null
-    ? taskError("The run time has passed. Pick a time in the future.", { taskId })
-    : Effect.void;
+  if (!task.enabled || nextRunAt(task, now) !== null) return Effect.void;
+  if (task.schedule.type === "once") {
+    return taskError("The run time has passed. Pick a time in the future.", { taskId });
+  }
+  if (task.schedule.type === "cron") {
+    return taskError("The cron expression never matches a date.", { taskId });
+  }
+  return Effect.void;
 }
 
 function errorMessage(error: unknown): string {
@@ -1728,7 +1736,9 @@ export const layer = Layer.effect(
             }
           : input.schedule.type === "once"
             ? { type: "once", runAt: iso(DateTime.makeUnsafe(input.schedule.runAt)) }
-            : input.schedule;
+            : input.schedule.type === "cron"
+              ? { type: "cron", expression: input.schedule.expression.split(/\s+/).join(" ") }
+              : input.schedule;
       const webhook =
         input.schedule.type === "webhook"
           ? yield* Effect.gen(function* () {
@@ -1774,7 +1784,7 @@ export const layer = Layer.effect(
         existingTask.enabled === input.enabled &&
         isSameSchedule(existingTask.schedule, schedule);
       if (!scheduleUnchanged)
-        yield* requireFutureOnce({ enabled: input.enabled, schedule }, now, id);
+        yield* requireRunnableSchedule({ enabled: input.enabled, schedule }, now, id);
       const task: ScheduledTask = {
         id,
         title: input.title,
@@ -1831,7 +1841,7 @@ export const layer = Layer.effect(
         return yield* taskError(modeDenial, { taskId: input.id });
       }
       const now = yield* localNow;
-      yield* requireFutureOnce(
+      yield* requireRunnableSchedule(
         { enabled: input.enabled, schedule: existing.schedule },
         now,
         input.id,

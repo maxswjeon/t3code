@@ -18750,6 +18750,8 @@
   "7d244941d6f1de30": "Saisissez l’en-tête de signature et le secret.",
   "4f24fa4f183c947d": "Intervalle non valide",
   "20ff7cde5d7004c3": "Saisissez un intervalle d’au moins une minute.",
+  "31bcf03b79fef6ff": "Cron n’est pas disponible ici",
+  "8f464bb0c563a357": "Cet environnement exécute une ancienne version de T3 Code. Mettez-le à jour pour planifier avec cron, ou choisissez une autre planification.",
   "5e234c337a1af33b": "Une fois n’est pas disponible ici",
   "5c0fceefa6b12b2c": "Cet environnement exécute une ancienne version de T3 Code. Mettez-le à jour pour planifier une tâche ponctuelle, ou choisissez une autre planification.",
   "99799e968e7056d2": "Le chemin du checkout est requis",
@@ -18850,11 +18852,20 @@
   "ce1b005dfc83db03": "À une heure",
   "dac46f3c9d007f8b": "Une fois",
   "3a851981dc1fdfc4": "À intervalle",
+  "dc797371956718d8": "Cron",
   "dff69f5877b71ab0": "Sur webhook",
   "0d15db4c81851479": "Les requêtes avec la même clé ne s’exécutent qu’une fois en 7 jours.",
   "a844a27ea5562bea": "Le regroupement exécute une fois la dernière charge utile quand la fenêtre ouverte par la première livraison se ferme. Les clés vides s’exécutent normalement.",
   "3251afd79525a3fd": "Exiger une signature",
   "c44384bc2871dca0": "Rejette les requêtes sans signature HMAC-SHA256 valide du corps.",
+  "ba7c18ddb2d17cdc": "minute heure jour mois jour de la semaine",
+  "92515b4d91138006": [
+    "minute heure jour mois jour de la semaine, fuseau ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
   "aceef99b454c3fd2": "Exécuter à",
   "06c1387ed52a09c7": "le",
   "c252355a8f2e8f2d": "Exécuter toutes les",
@@ -21025,6 +21036,8 @@
   "84f8299ec3ca6406": "Mise à jour disponible : installez la dernière version du fournisseur.",
   "34eb59d0956c8bd9": "Sur webhook",
   "2b216db27a077978": ["Une fois, ", ["time"]],
+  "ad885e061b84a9aa": ["Cron ", ["expression"]],
+  "12fb576e83e7cddd": ["Cron ", ["expression"], " ", ["zone"]],
   "40373ae98a848e74": ["Toutes les ", ["minutes"], " min"],
   "e072db7a156409f6": ["Toutes les ", ["seconds"], " s"],
   "6b3d4217064fa954": ["Tous les jours à ", ["time"]],
@@ -21037,6 +21050,8 @@
   "8717a38de691b3cc": "Choisissez une date et une heure.",
   "445228987d55156c": "Cette heure n’existe pas dans votre fuseau horaire.",
   "d06cdbf2d15062e4": "Choisissez une heure.",
+  "5f7ca59ac6359398": "Expression cron non valide",
+  "f4c35dad9dbfda47": "Saisissez cinq champs : minute, heure, jour du mois, mois et jour de la semaine.",
   "cc10e21581cfcf1b": "Limite d’âge non valide",
   "7e3fe38a53ce718a": [
     "Saisissez un nombre entier de minutes entre 1 et ",

@@ -22,6 +22,26 @@ describe("ScheduledTaskSchedule", () => {
   });
 });
 
+it("accepts a five-field cron expression only", () => {
+  for (const expression of ["0 9 * * 1-5", "*/15 * * * *", "0 9 * jan mon-fri"]) {
+    expect(decodeUpsertSchedule({ type: "cron", expression })).toEqual({
+      type: "cron",
+      expression,
+    });
+  }
+  // Six fields add seconds, which would run more than once a minute.
+  for (const expression of [
+    "* * * * * *",
+    "0 9 * *",
+    "60 * * * *",
+    "@daily",
+    "every day",
+    `0 ${"0,".repeat(200)}0 * * *`,
+  ]) {
+    expect(() => decodeUpsertSchedule({ type: "cron", expression })).toThrow();
+  }
+});
+
 it.each(["literal", "{{body.bad", "{{unknown.field}}"])(
   "rejects invalid dedupe template %s",
   (replayKey) => {

@@ -164,3 +164,37 @@ it.effect("runs a one-time schedule once and rejects past times", () =>
     Effect.provide(SqlitePersistence.layerMemory),
   ),
 );
+
+it.effect("runs a cron schedule on the server's clock and rejects one that never matches", () =>
+  Effect.gen(function* () {
+    vi.stubEnv("TZ", "America/New_York");
+    yield* TestClock.setTime(Date.parse("2026-11-01T12:00:00.000Z"));
+    yield* Effect.gen(function* () {
+      const service = yield* ScheduledTaskService.ScheduledTaskService;
+      const decoded = yield* decodeInput({
+        ...input,
+        schedule: { type: "cron", expression: "0 9\t* *  1-5" },
+      });
+      // Sunday 07:00 in New York, after the clocks went back: Monday 09:00 EST.
+      const created = yield* service.upsert(decoded);
+      expect(created.task.nextRunAt).toBe("2026-11-02T14:00:00.000Z");
+      expect(created.task.schedule).toEqual({ type: "cron", expression: "0 9 * * 1-5" });
+
+      const completed = yield* service.runNow({ id: created.task.id });
+      expect(completed.task.nextRunAt).toBe("2026-11-02T14:00:00.000Z");
+
+      const never = yield* service
+        .upsert({
+          ...decoded,
+          commandId: undefined,
+          title: "February 31",
+          schedule: { type: "cron", expression: "0 9 31 2 *" },
+        })
+        .pipe(Effect.flip);
+      expect(never.message).toBe("The cron expression never matches a date.");
+    }).pipe(Effect.provide(serviceLayer));
+  }).pipe(
+    Effect.provideService(ServerActivation, Effect.never),
+    Effect.provide(SqlitePersistence.layerMemory),
+  ),
+);

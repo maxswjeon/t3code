@@ -17,6 +17,12 @@ import {
 } from "./scheduledTaskDraft";
 
 describe("scheduleDraftForTask", () => {
+  it("round-trips a cron expression and refuses an invalid one", () => {
+    const draft = scheduleDraftForTask({ schedule: { type: "cron", expression: "0 9 * * 1-5" } });
+    expect(scheduleFromDraft(draft)).toEqual({ type: "cron", expression: "0 9 * * 1-5" });
+    expect(scheduleFromDraft({ ...draft, cronExpression: "0 9 * *" })).toBeNull();
+  });
+
   it("keeps a webhook signature on save without sending a secret", () => {
     const signature = {
       header: "x-hub-signature-256",
