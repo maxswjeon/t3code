@@ -7,6 +7,7 @@ import {
 } from "@t3tools/client-runtime/scheduled-task-webhook";
 import { scheduleTimeZoneLabel } from "@t3tools/client-runtime/scheduled-task-time-zone";
 import {
+  isScheduledTaskCronExpression,
   isWebhookDedupeTemplate,
   type ScheduledTask,
   type ScheduledTaskUpsertSchedule,
@@ -18,8 +19,9 @@ import type { MessageResolver } from "../../i18n/messages.ts";
 
 /** apps/mobile's scheduledTaskDraft ScheduleDraft: every mode's fields, so switching modes keeps them. */
 export type ScheduleDraft = {
-  readonly mode: "fixed_time" | "once" | "interval" | "webhook";
+  readonly mode: "fixed_time" | "once" | "interval" | "cron" | "webhook";
   readonly timeOfDay: string;
+  readonly cronExpression: string;
   /** ISO time for a one-time run. Empty until the user picks the "Once" mode. */
   readonly runAt: string;
   readonly weekdays: ReadonlyArray<number>;
@@ -37,6 +39,7 @@ export type ScheduleDraft = {
 export const DEFAULT_SCHEDULE: ScheduleDraft = {
   mode: "fixed_time",
   timeOfDay: "09:00",
+  cronExpression: "0 9 * * 1-5",
   runAt: "",
   weekdays: [1, 2, 3, 4, 5],
   intervalMinutes: "15",
@@ -61,6 +64,8 @@ export function scheduleDraftForTask(task: Pick<ScheduledTask, "schedule">): Sch
       };
     case "once":
       return { ...DEFAULT_SCHEDULE, mode: "once", runAt: task.schedule.runAt };
+    case "cron":
+      return { ...DEFAULT_SCHEDULE, mode: "cron", cronExpression: task.schedule.expression };
     case "interval":
       return {
         ...DEFAULT_SCHEDULE,
@@ -147,6 +152,10 @@ export function scheduleFromDraft(draft: ScheduleDraft): ScheduledTaskUpsertSche
     const minutes = parseIntervalMinutes(draft.intervalMinutes);
     const everyMs = Math.round(minutes * 60_000);
     return minutes >= 1 && Number.isSafeInteger(everyMs) ? { type: "interval", everyMs } : null;
+  }
+  if (draft.mode === "cron") {
+    const expression = draft.cronExpression.trim();
+    return isScheduledTaskCronExpression(expression) ? { type: "cron", expression } : null;
   }
   const weekdays = [...new Set(draft.weekdays)].sort((a, b) => a - b);
   if (
@@ -238,6 +247,13 @@ export function describeSchedule(
   }
   if (task.schedule.type === "interval")
     return formatScheduledTaskInterval(task.schedule.everyMs, resolve);
+  if (task.schedule.type === "cron") {
+    const zone = scheduleTimeZoneLabel(timeZone, task.nextRunAt);
+    const expression = task.schedule.expression;
+    return zone === undefined
+      ? resolve(msg`Cron ${{ expression }}`)
+      : resolve(msg`Cron ${{ expression }} ${{ zone }}`);
+  }
   const days = task.schedule.weekdays?.length
     ? repeatLabel(task.schedule.weekdays, resolve, locale)
     : resolve(msg("Every day"));

@@ -129,6 +129,21 @@ describe("fixed-time scheduled tasks", () => {
   });
 });
 
+describe("cron scheduled tasks", () => {
+  it("round-trips the expression and rejects an invalid one", () => {
+    const draft = taskToDraft({
+      ...legacyTask,
+      schedule: { type: "cron", expression: "*/30 9-17 * * 1-5" },
+    });
+    expect(draft.scheduleMode).toBe("cron");
+    expect(scheduleFromDraft({ ...draft, cronExpression: " */30 9-17 * * 1-5 " })).toEqual({
+      type: "cron",
+      expression: "*/30 9-17 * * 1-5",
+    });
+    expect(scheduleFromDraft({ ...draft, cronExpression: "0 0 9 * * *" })).toBeNull();
+  });
+});
+
 describe("one-time scheduled tasks", () => {
   afterEach(() => vi.unstubAllEnvs());
 

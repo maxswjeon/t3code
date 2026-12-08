@@ -1,4 +1,5 @@
 import { MIN_SCHEDULED_TASK_INTERVAL_MS, type ScheduledTaskSchedule } from "@t3tools/contracts";
+import * as Cron from "effect/Cron";
 import * as DateTime from "effect/DateTime";
 import * as Option from "effect/Option";
 
@@ -30,6 +31,24 @@ export function nextScheduledRunAt(
     // Intervals advance elapsed time, including across daylight-saving changes.
     return DateTime.addDuration(from, effectiveIntervalMs(schedule.everyMs));
   }
+  if (schedule.type === "cron") {
+    // Callers pass the server's zone, as for fixed-time schedules. An every-hour cron keeps
+    // running through the hour repeated when clocks go back; a set hour runs once.
+    try {
+      const parsed = Cron.parseUnsafe(schedule.expression);
+      const everyHour = parsed.hours.size === 0 || parsed.hours.size === 24;
+      const cron = everyHour
+        ? Cron.parseUnsafe(schedule.expression, undefined, { onDstOverlap: "both" })
+        : parsed;
+      const next = Cron.next(cron, from);
+      return DateTime.isZoned(from)
+        ? DateTime.makeZonedUnsafe(next, { timeZone: from.zone })
+        : DateTime.makeUnsafe(next);
+    } catch {
+      // An expression that never matches, such as February 31.
+      return null;
+    }
+  }
 
   const time = parseTimeOfDay(schedule.timeOfDay);
   if (time === null) return null;
@@ -48,6 +67,10 @@ export function nextScheduledRunAt(
   return null;
 }
 
+export function cronKey(expression: string): string {
+  return expression.trim().split(/\s+/).join(" ");
+}
+
 function weekdayKey(weekdays: ReadonlyArray<number> | undefined): string {
   const unique = [...new Set(weekdays ?? [])].toSorted((x, y) => x - y);
   if (unique.length === 0 || unique.length === 7) return "daily";
@@ -62,6 +85,9 @@ export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedul
   }
   if (a.type === "webhook") return b.type === "webhook";
   if (a.type === "once") return b.type === "once" && Date.parse(a.runAt) === Date.parse(b.runAt);
+  if (a.type === "cron") {
+    return b.type === "cron" && cronKey(a.expression) === cronKey(b.expression);
+  }
   if (b.type !== "fixed_time") return false;
   // Compare parsed times so padded-hour edits do not reschedule pending runs.
   const aTime = parseTimeOfDay(a.timeOfDay);
@@ -77,28 +103,36 @@ export function isSameSchedule(a: ScheduledTaskSchedule, b: ScheduledTaskSchedul
 
 const MISSED_FIXED_TIME_GRACE_MS = 10 * MINUTE_MS;
 
+/** Wall-clock schedules skip a slot the server was down for, rather than run it late. */
+function isWallClockSchedule(schedule: ScheduledTaskSchedule): boolean {
+  return schedule.type === "fixed_time" || schedule.type === "cron";
+}
+
 export function isMissedFixedTimeRun(
   schedule: ScheduledTaskSchedule,
   dueAt: DateTime.DateTime,
   now: DateTime.DateTime,
 ): boolean {
-  if (schedule.type !== "fixed_time") return false;
+  if (!isWallClockSchedule(schedule)) return false;
   return DateTime.toEpochMillis(now) - DateTime.toEpochMillis(dueAt) > MISSED_FIXED_TIME_GRACE_MS;
 }
 
 /**
- * The fixed-time slot that `now` is no more than the grace period past, if any. A server
- * back after missing one slot can still be on time for a later one.
+ * The latest wall-clock slot that `now` is no more than the grace period past, if any. A
+ * server back after missing one slot can still be on time for a later one.
  */
 export function currentFixedTimeSlot(
   schedule: ScheduledTaskSchedule,
   now: DateTime.DateTime,
 ): DateTime.DateTime | null {
-  if (schedule.type !== "fixed_time") return null;
-  // The search starts after `from`, so start just before the earliest slot still on time.
-  const slot = nextScheduledRunAt(
-    schedule,
-    DateTime.subtract(now, { milliseconds: MISSED_FIXED_TIME_GRACE_MS + 1 }),
-  );
-  return slot !== null && DateTime.toEpochMillis(slot) <= DateTime.toEpochMillis(now) ? slot : null;
+  if (!isWallClockSchedule(schedule)) return null;
+  // A cron can have several slots in the window; the last one is the one that was due.
+  let current: DateTime.DateTime | null = null;
+  let from = DateTime.subtract(now, { milliseconds: MISSED_FIXED_TIME_GRACE_MS + 1 });
+  for (;;) {
+    const slot = nextScheduledRunAt(schedule, from);
+    if (slot === null || DateTime.toEpochMillis(slot) > DateTime.toEpochMillis(now)) return current;
+    current = slot;
+    from = slot;
+  }
 }

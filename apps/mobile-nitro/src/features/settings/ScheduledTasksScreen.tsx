@@ -527,6 +527,8 @@ function ScheduledTaskEditor(props: {
   const webhookDenial = managedCapabilityDenial(config?.managedPolicy, "webhookTasks", m);
   const offersOnce =
     config?.environment.capabilities.oneTimeSchedules === true || task?.schedule.type === "once";
+  const offersCron =
+    config?.environment.capabilities.cronSchedules === true || task?.schedule.type === "cron";
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
 
   const updateDraft = (update: (current: ScheduledTaskDraft) => ScheduledTaskDraft) =>
@@ -583,6 +585,22 @@ function ScheduledTaskEditor(props: {
         m(
           msg`Enter whole minutes from 1 to ${{ max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }}, or leave it blank.`,
         ),
+      );
+      return;
+    }
+    if (currentDraft.schedule.mode === "cron" && !offersCron) {
+      void showAlert(
+        m(msg("Cron is not available here")),
+        m(
+          msg`This environment runs an older ${{ product: "T3 Code" }}. Update it to schedule with cron, or pick another schedule.`,
+        ),
+      );
+      return;
+    }
+    if (currentDraft.schedule.mode === "cron" && planned === null) {
+      void showAlert(
+        m(msg("Invalid cron expression")),
+        m(msg("Enter five fields: minute, hour, day of month, month, and day of week.")),
       );
       return;
     }
@@ -691,6 +709,9 @@ function ScheduledTaskEditor(props: {
         ]
       : []),
     { value: "interval" as const, label: m(msg("Interval")) },
+    ...(offersCron || draft.schedule.mode === "cron"
+      ? [{ value: "cron" as const, label: m(msg("Cron")) }]
+      : []),
     ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
       ? [{ value: "webhook" as const, label: m(msg("On webhook")) }]
       : []),
@@ -986,7 +1007,7 @@ function ScheduledTaskEditor(props: {
       </GroupedSection>
       <GroupedSection
         title={m(msg({ context: "noun, section heading" })`Schedule`)}
-        {...(draft.schedule.mode === "fixed_time"
+        {...(draft.schedule.mode === "fixed_time" || draft.schedule.mode === "cron"
           ? {
               footer: m(
                 msg("Time uses the environment's time zone, which may differ from your phone's."),
@@ -1096,6 +1117,15 @@ function ScheduledTaskEditor(props: {
                 if (picked !== undefined) updateSchedule({ runAt: picked });
               });
             }}
+          />
+        ) : draft.schedule.mode === "cron" ? (
+          <FormField
+            key="cron"
+            label={m(msg("Cron (minute hour day month weekday)"))}
+            placeholder="0 9 * * 1-5"
+            defaultValue={draft.schedule.cronExpression}
+            disabled={disabled}
+            onChange={(cronExpression) => updateSchedule({ cronExpression })}
           />
         ) : draft.schedule.mode === "interval" ? (
           <>

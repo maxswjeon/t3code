@@ -1,3 +1,5 @@
+import * as Cron from "effect/Cron";
+import * as Result from "effect/Result";
 import * as Schema from "effect/Schema";
 
 import {
@@ -71,6 +73,26 @@ const ScheduledTaskOnceSchedule = Schema.Struct({
       (value) => isIsoWithOffset(value) || "Expected an ISO date and time with an offset.",
     ),
   ),
+});
+
+/**
+ * A five-field cron expression (minute hour day-of-month month day-of-week). The
+ * six-field form with seconds is refused: it could fire more often than once a minute.
+ */
+export function isScheduledTaskCronExpression(value: string): boolean {
+  return value.trim().split(/\s+/).length === 5 && Result.isSuccess(Cron.parse(value));
+}
+
+const ScheduledTaskCronSchedule = Schema.Struct({
+  type: Schema.Literal("cron"),
+  expression: TrimmedNonEmptyString.check(
+    Schema.isMaxLength(256),
+    Schema.makeFilter(
+      (value) =>
+        isScheduledTaskCronExpression(value) ||
+        "Expected a five-field cron expression, such as '0 9 * * 1-5'.",
+    ),
+  ).annotate({ description: "Five-field cron, such as '0 9 * * 1-5'. Server time zone." }),
 });
 
 const ScheduledTaskWebhookSignatureFields = {
@@ -208,6 +230,7 @@ export const ScheduledTaskSchedule = Schema.Union([
   ScheduledTaskIntervalSchedule,
   ScheduledTaskFixedTimeSchedule,
   ScheduledTaskOnceSchedule,
+  ScheduledTaskCronSchedule,
   ScheduledTaskWebhookSchedule,
 ]);
 export type ScheduledTaskSchedule = typeof ScheduledTaskSchedule.Type;
@@ -223,6 +246,7 @@ export const ScheduledTaskUpsertSchedule = Schema.Union([
   }),
   ScheduledTaskFixedTimeSchedule,
   ScheduledTaskOnceSchedule,
+  ScheduledTaskCronSchedule,
   ScheduledTaskUpsertWebhookSchedule,
 ]);
 export type ScheduledTaskUpsertSchedule = typeof ScheduledTaskUpsertSchedule.Type;
@@ -284,7 +308,7 @@ export type ScheduledTaskListInput = typeof ScheduledTaskListInput.Type;
 
 export const ScheduledTaskListResult = Schema.Struct({
   tasks: ForwardCompatibleArray(ScheduledTask),
-  /** The server's IANA zone for fixed-time schedules. Absent from older servers. */
+  /** The server's IANA zone for fixed-time and cron schedules. Absent from older servers. */
   timeZone: Schema.optional(TrimmedNonEmptyString),
 });
 export type ScheduledTaskListResult = typeof ScheduledTaskListResult.Type;

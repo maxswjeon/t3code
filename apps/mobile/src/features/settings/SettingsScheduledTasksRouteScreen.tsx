@@ -140,6 +140,13 @@ function describeSchedule(
   }
   if (task.schedule.type === "interval")
     return formatScheduledTaskInterval(task.schedule.everyMs, resolve);
+  if (task.schedule.type === "cron") {
+    const zone = scheduleTimeZoneLabel(timeZone, task.nextRunAt);
+    const expression = task.schedule.expression;
+    return zone === undefined
+      ? resolve(msg`Cron ${{ expression }}`)
+      : resolve(msg`Cron ${{ expression }} ${{ zone }}`);
+  }
   const days = task.schedule.weekdays?.length
     ? repeatLabel(task.schedule.weekdays, resolve, locale)
     : resolve(msg("Every day"));
@@ -802,6 +809,8 @@ function TaskForm({
   const offersOnce =
     config?.environment.capabilities.oneTimeSchedules === true ||
     draft.task?.schedule.type === "once";
+  const offersCron =
+    config?.environment.capabilities.cronSchedules === true || draft.task?.schedule.type === "cron";
   const offersThreadModes = config?.environment.capabilities.scheduledTaskThreadModes === true;
   const save = async () => {
     const current = readEditor();
@@ -831,6 +840,20 @@ function TaskForm({
       Dialog.alert(
         gt`Invalid age limit`,
         gt`Enter whole minutes from 1 to ${{ max: MAX_WEBHOOK_DELIVERY_AGE_MINUTES }}, or leave it blank.`,
+      );
+      return;
+    }
+    if (draft.schedule.mode === "cron" && !offersCron) {
+      Dialog.alert(
+        gt`Cron is not available here`,
+        gt`This environment runs an older ${{ product: "T3 Code" }}. Update it to schedule with cron, or pick another schedule.`,
+      );
+      return;
+    }
+    if (draft.schedule.mode === "cron" && schedule === null) {
+      Dialog.alert(
+        gt`Invalid cron expression`,
+        gt`Enter five fields: minute, hour, day of month, month, and day of week.`,
       );
       return;
     }
@@ -1153,6 +1176,9 @@ function TaskForm({
                     ]
                   : []),
                 { value: "interval", label: gt`Interval` },
+                ...(offersCron || draft.schedule.mode === "cron"
+                  ? [{ value: "cron" as const, label: gt`Cron` }]
+                  : []),
                 ...(webhookDenial === undefined || draft.schedule.mode === "webhook"
                   ? [{ value: "webhook" as const, label: gt`On webhook` }]
                   : []),
@@ -1407,6 +1433,20 @@ function TaskForm({
                 </T>
               </Text>
             </>
+          ) : draft.schedule.mode === "cron" ? (
+            <FormField
+              label={gt`Cron (minute hour day month weekday)`}
+              value={draft.schedule.cronExpression}
+              placeholder="0 9 * * 1-5"
+              disabled={saving}
+              borderTop
+              onChange={(cronExpression) =>
+                setDraft((current) => ({
+                  ...current,
+                  schedule: { ...current.schedule, cronExpression },
+                }))
+              }
+            />
           ) : (
             <>
               <FormField
@@ -1448,7 +1488,7 @@ function TaskForm({
             />
           </View>
         </SettingsSection>
-        {draft.schedule.mode === "fixed_time" ? (
+        {draft.schedule.mode === "fixed_time" || draft.schedule.mode === "cron" ? (
           <Text className="px-2 text-sm text-foreground-muted">
             <T>Time uses the environment's time zone, which may differ from your phone's.</T>
           </Text>
