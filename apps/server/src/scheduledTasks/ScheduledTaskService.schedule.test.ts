@@ -289,7 +289,10 @@ it.effect(
     }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
-it.effect("a fixed-time slot missed while the server was off shows on the task", () =>
+it.effect.each([
+  { type: "fixed_time", timeOfDay: "09:00" },
+  { type: "cron", expression: "0 9 * * *" },
+] as const)("a $type slot missed while the server was off shows on the task", (schedule) =>
   Effect.gen(function* () {
     const at = (hour: number, minute = 0, day = 1) =>
       DateTime.makeZonedUnsafe(
@@ -328,7 +331,7 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
             title: "Morning bookkeeping",
             prompt: "Update yesterday's notes.",
             enabled: true,
-            schedule: { type: "fixed_time", timeOfDay: "09:00" },
+            schedule,
             projectId: "project-missed-slot",
             workspaceStrategy: { type: "root" },
             modelSelection: { instanceId: "codex", model: "gpt-5.4" },
@@ -388,6 +391,19 @@ it.effect("a fixed-time slot missed while the server was off shows on the task",
 
     expect(yield* Ref.get(launches)).toBe(3);
     expect(recovered?.nextRunAt).toBe(DateTime.formatIso(DateTime.toUtc(at(9, 0, 6))));
+
+    // Up at the slot: it runs on time.
+    yield* TestClock.setTime(DateTime.toEpochMillis(at(8, 59, 6)));
+    const [onTime] = yield* withServer(
+      Effect.gen(function* () {
+        const service = yield* ScheduledTaskService.ScheduledTaskService;
+        yield* TestClock.adjust("90 seconds");
+        return (yield* service.list()).tasks;
+      }),
+    );
+
+    expect(yield* Ref.get(launches)).toBe(4);
+    expect(onTime?.nextRunAt).toBe(DateTime.formatIso(DateTime.toUtc(at(9, 0, 7))));
   }).pipe(Effect.provide(SqlitePersistence.layerMemory)),
 );
 
